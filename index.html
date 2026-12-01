@@ -1,0 +1,1582 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Transformaciones Lineales Aplicadas a la Hidrodinámica</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono para métricas y matrices -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- MathJax para renderizado limpio de fórmulas matemáticas -->
+    <script>
+        window.MathJax = {
+            tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] },
+            svg: { fontCache: 'global' }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        navy: {
+                            950: '#041226',
+                            900: '#0a2540',
+                            800: '#10375c',
+                            700: '#194d7a',
+                        },
+                        hydro: {
+                            50: '#ecfeff',
+                            100: '#cffafe',
+                            400: '#22d3ee',
+                            500: '#06b6d4',
+                            600: '#0891b2',
+                            700: '#0e7490',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Estilos personalizados para deslizadores de precisión ingenieril */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 999px;
+            background: #e2e8f0;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #0891b2;
+            border: 2px solid #ffffff;
+            box-shadow: 0 1px 4px rgba(10, 37, 64, 0.35);
+            margin-top: -5px;
+            transition: transform 0.12s ease, background-color 0.12s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+            background: #0a2540;
+        }
+        input[type="range"]:focus {
+            outline: none;
+        }
+        /* Scrollbar limpio */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f8fafc;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased selection:bg-hydro-100 selection:text-navy-900 min-h-screen flex flex-col">
+
+    <!-- Barra Superior de Navegación Científica -->
+    <header class="bg-navy-900 text-white shadow-md border-b border-navy-800 sticky top-0 z-30">
+        <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <!-- Título e Identidad -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-hydro-400 to-hydro-600 flex items-center justify-center shadow-inner shrink-0">
+                    <i data-lucide="waves" class="w-6 h-6 text-navy-950"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">
+                            Simulador de Transformaciones Lineales en Hidrodinámica
+                        </h1>
+                        <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-hydro-500/20 text-hydro-400 border border-hydro-500/30">
+                            v2.4 · ÁLGEBRA + FLUIDOS
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-300">Modelado matricial de flujo continuo, redes hidráulicas y calidad de agua potable</p>
+                </div>
+            </div>
+
+            <!-- Selector de Módulos (Pestañas) -->
+            <nav class="flex flex-wrap items-center gap-1.5 bg-navy-950/60 p-1.5 rounded-xl border border-navy-800" aria-label="Módulos de simulación">
+                <button onclick="switchModule(1)" id="tab-1" class="module-tab flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-hydro-600 text-white shadow-sm">
+                    <i data-lucide="move-diagonal-2" class="w-4 h-4"></i>
+                    <span>1. Elemento Fluido ($A\vec{x}$)</span>
+                </button>
+                <button onclick="switchModule(2)" id="tab-2" class="module-tab flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-300 hover:text-white hover:bg-navy-800">
+                    <i data-lucide="git-fork" class="w-4 h-4"></i>
+                    <span>2. Red Hidráulica ($A\vec{x}=\vec{b}$)</span>
+                </button>
+                <button onclick="switchModule(3)" id="tab-3" class="module-tab flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-300 hover:text-white hover:bg-navy-800">
+                    <i data-lucide="droplets" class="w-4 h-4"></i>
+                    <span>3. Mezcla y Calidad ($M\vec{w}$)</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Contenedor Principal (Layout Split: Panel Lateral + Área Canvas y Análisis) -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- PANEL LATERAL IZQUIERDO: Controles Interactivos -->
+        <aside class="lg:col-span-4 xl:col-span-4 flex flex-col gap-5">
+            
+            <!-- CONTROLES MÓDULO 1: DEFORMACIÓN DE ELEMENTO FLUIDO -->
+            <section id="controls-1" class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 flex flex-col gap-5">
+                <div class="flex items-start justify-between border-b border-slate-100 pb-3">
+                    <div>
+                        <span class="text-[11px] font-mono font-semibold uppercase tracking-wider text-hydro-600">Módulo 01 · Cinemática</span>
+                        <h2 class="text-base font-bold text-navy-900">Tensor de Deformación $A$</h2>
+                    </div>
+                    <button onclick="resetModule1()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors" title="Restaurar matriz identidad">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                        <span>Reiniciar</span>
+                    </button>
+                </div>
+
+                <!-- Presets Hidrodinámicos -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Regímenes de Flujo Preestablecidos</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="applyPreset1('shear')" class="px-3 py-2 rounded-xl border border-slate-200 hover:border-hydro-500 hover:bg-hydro-50/60 text-left transition-all group">
+                            <div class="text-xs font-semibold text-navy-900 group-hover:text-hydro-700">Flujo Cortante</div>
+                            <div class="text-[11px] text-slate-500 font-mono">Shear en tubería ($\det=1$)</div>
+                        </button>
+                        <button onclick="applyPreset1('incompressible')" class="px-3 py-2 rounded-xl border border-slate-200 hover:border-hydro-500 hover:bg-hydro-50/60 text-left transition-all group">
+                            <div class="text-xs font-semibold text-navy-900 group-hover:text-hydro-700">Estrechamiento</div>
+                            <div class="text-[11px] text-slate-500 font-mono">Venturi ideal ($\det=1$)</div>
+                        </button>
+                        <button onclick="applyPreset1('vortex')" class="px-3 py-2 rounded-xl border border-slate-200 hover:border-hydro-500 hover:bg-hydro-50/60 text-left transition-all group">
+                            <div class="text-xs font-semibold text-navy-900 group-hover:text-hydro-700">Vórtice / Rotación</div>
+                            <div class="text-[11px] text-slate-500 font-mono">Giro rígido ($\theta=35^\circ$)</div>
+                        </button>
+                        <button onclick="applyPreset1('irrotational')" class="px-3 py-2 rounded-xl border border-slate-200 hover:border-hydro-500 hover:bg-hydro-50/60 text-left transition-all group">
+                            <div class="text-xs font-semibold text-navy-900 group-hover:text-hydro-700">Flujo Irrotacional</div>
+                            <div class="text-[11px] text-slate-500 font-mono">Matriz simétrica ($b=c$)</div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Representación Visual de la Matriz A y Sliders -->
+                <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/80">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold text-navy-900">Componentes de $A = \begin{pmatrix} a & b \\ c & d \end{pmatrix}$</span>
+                        <span class="text-[11px] font-mono text-slate-500">$T(\vec{x}) = A\vec{x}$</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <!-- Entrada a -->
+                        <div class="bg-white p-2.5 rounded-lg border border-slate-200/70">
+                            <div class="flex justify-between items-center mb-1">
+                                <label for="m1-a" class="text-xs font-mono font-bold text-navy-900">a <span class="font-sans font-normal text-slate-400">(Elong. X)</span></label>
+                                <span id="val-m1-a" class="text-xs font-mono font-bold text-hydro-700 bg-hydro-50 px-1.5 py-0.5 rounded">1.00</span>
+                            </div>
+                            <input type="range" id="m1-a" min="-2" max="2.5" step="0.05" value="1" class="w-full">
+                        </div>
+
+                        <!-- Entrada b -->
+                        <div class="bg-white p-2.5 rounded-lg border border-slate-200/70">
+                            <div class="flex justify-between items-center mb-1">
+                                <label for="m1-b" class="text-xs font-mono font-bold text-navy-900">b <span class="font-sans font-normal text-slate-400">(Cizalla X)</span></label>
+                                <span id="val-m1-b" class="text-xs font-mono font-bold text-hydro-700 bg-hydro-50 px-1.5 py-0.5 rounded">0.00</span>
+                            </div>
+                            <input type="range" id="m1-b" min="-2" max="2" step="0.05" value="0" class="w-full">
+                        </div>
+
+                        <!-- Entrada c -->
+                        <div class="bg-white p-2.5 rounded-lg border border-slate-200/70">
+                            <div class="flex justify-between items-center mb-1">
+                                <label for="m1-c" class="text-xs font-mono font-bold text-navy-900">c <span class="font-sans font-normal text-slate-400">(Cizalla Y)</span></label>
+                                <span id="val-m1-c" class="text-xs font-mono font-bold text-hydro-700 bg-hydro-50 px-1.5 py-0.5 rounded">0.00</span>
+                            </div>
+                            <input type="range" id="m1-c" min="-2" max="2" step="0.05" value="0" class="w-full">
+                        </div>
+
+                        <!-- Entrada d -->
+                        <div class="bg-white p-2.5 rounded-lg border border-slate-200/70">
+                            <div class="flex justify-between items-center mb-1">
+                                <label for="m1-d" class="text-xs font-mono font-bold text-navy-900">d <span class="font-sans font-normal text-slate-400">(Elong. Y)</span></label>
+                                <span id="val-m1-d" class="text-xs font-mono font-bold text-hydro-700 bg-hydro-50 px-1.5 py-0.5 rounded">1.00</span>
+                            </div>
+                            <input type="range" id="m1-d" min="-2" max="2.5" step="0.05" value="1" class="w-full">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Capas Visuales -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                        <input type="checkbox" id="m1-show-eigen" checked class="rounded text-hydro-600 focus:ring-hydro-500">
+                        <span>Mostrar Autovectores ($\vec{v}_1, \vec{v}_2$)</span>
+                    </label>
+                    <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                        <input type="checkbox" id="m1-show-field" checked class="rounded text-hydro-600 focus:ring-hydro-500">
+                        <span>Campo de Velocidades</span>
+                    </label>
+                </div>
+            </section>
+
+            <!-- CONTROLES MÓDULO 2: RED DE DISTRIBUCIÓN DE AGUA -->
+            <section id="controls-2" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 flex-col gap-5">
+                <div class="flex items-start justify-between border-b border-slate-100 pb-3">
+                    <div>
+                        <span class="text-[11px] font-mono font-semibold uppercase tracking-wider text-hydro-600">Módulo 02 · Conservación</span>
+                        <h2 class="text-base font-bold text-navy-900">Red Hidráulica de 3 Nodos</h2>
+                    </div>
+                    <button onclick="resetModule2()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                        <span>Reiniciar</span>
+                    </button>
+                </div>
+
+                <p class="text-xs text-slate-600 leading-relaxed">
+                    Ajusta la inyección de la planta de bombeo ($b_1$) y las demandas urbanas ($b_2, b_3$) en litros por segundo ($\text{L/s}$). La red conserva masa cuando $\sum b_i = 0$.
+                </p>
+
+                <!-- Sliders de Nodos -->
+                <div class="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+                    <!-- Nodo 1: Planta -->
+                    <div class="bg-white p-3 rounded-lg border border-slate-200/70">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-xs font-semibold text-navy-900 flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                                Nodo N1 (Inyección Planta $b_1$)
+                            </span>
+                            <span id="val-n1" class="text-xs font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">+120 L/s</span>
+                        </div>
+                        <input type="range" id="m2-n1" min="0" max="200" step="5" value="120" class="w-full">
+                    </div>
+
+                    <!-- Nodo 2: Zona Residencial -->
+                    <div class="bg-white p-3 rounded-lg border border-slate-200/70">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-xs font-semibold text-navy-900 flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-hydro-600"></span>
+                                Nodo N2 (Demanda Norte $b_2$)
+                            </span>
+                            <span id="val-n2" class="text-xs font-mono font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded">-70 L/s</span>
+                        </div>
+                        <input type="range" id="m2-n2" min="-150" max="0" step="5" value="-70" class="w-full">
+                    </div>
+
+                    <!-- Nodo 3: Zona Industrial -->
+                    <div class="bg-white p-3 rounded-lg border border-slate-200/70">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-xs font-semibold text-navy-900 flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                                Nodo N3 (Demanda Sur $b_3$)
+                            </span>
+                            <span id="val-n3" class="text-xs font-mono font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded">-50 L/s</span>
+                        </div>
+                        <input type="range" id="m2-n3" min="-150" max="0" step="5" value="-50" class="w-full">
+                    </div>
+
+                    <!-- Botón de Auto-Equilibrio -->
+                    <div class="pt-1 flex items-center justify-between gap-2">
+                        <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                            <input type="checkbox" id="m2-autobalance" checked class="rounded text-hydro-600 focus:ring-hydro-500">
+                            <span>Auto-equilibrar Planta ($b_1 = -(b_2+b_3)$)</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Representación Matricial Ax = b -->
+                <div class="bg-navy-950 text-slate-100 rounded-xl p-4 font-mono text-xs overflow-x-auto">
+                    <div class="text-[11px] text-hydro-400 uppercase tracking-wider mb-2 font-sans font-semibold">Sistema Lineal de Incidencia + Carga</div>
+                    <div id="m2-matrix-display" class="leading-relaxed whitespace-pre"></div>
+                </div>
+            </section>
+
+            <!-- CONTROLES MÓDULO 3: MEZCLA Y CALIDAD DEL AGUA -->
+            <section id="controls-3" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 flex-col gap-5">
+                <div class="flex items-start justify-between border-b border-slate-100 pb-3">
+                    <div>
+                        <span class="text-[11px] font-mono font-semibold uppercase tracking-wider text-hydro-600">Módulo 03 · Combinación Lineal</span>
+                        <h2 class="text-base font-bold text-navy-900">Mezcla de Fuentes Hídricas</h2>
+                    </div>
+                    <button onclick="resetModule3()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                        <span>Reiniciar</span>
+                    </button>
+                </div>
+
+                <p class="text-xs text-slate-600 leading-relaxed">
+                    Combina tres fuentes de agua ($\vec{c} = w_1\vec{v}_1 + w_2\vec{v}_2 + w_3\vec{v}_3$, con $\sum w_i = 1$) para llevar la mezcla resultante dentro de la <strong>Zona Potable</strong> ($\text{Turbidez} \le 5\,\text{NTU}$, $\text{Salinidad} \le 400\,\text{mg/L}$).
+                </p>
+
+                <!-- Sliders de Pesos Convexos -->
+                <div class="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+                    <!-- Fuente 1: Río -->
+                    <div class="bg-white p-3 rounded-lg border border-slate-200/70">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-xs font-semibold text-navy-900 flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                                $w_1$ · Agua de Río <span class="text-[10px] font-mono text-slate-400">(14 NTU, 120 mg/L)</span>
+                            </span>
+                            <span id="val-w1" class="text-xs font-mono font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded">40%</span>
+                        </div>
+                        <input type="range" id="m3-w1" min="0" max="100" step="1" value="40" class="w-full">
+                    </div>
+
+                    <!-- Fuente 2: Pozo Profundo -->
+                    <div class="bg-white p-3 rounded-lg border border-slate-200/70">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-xs font-semibold text-navy-900 flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+                                $w_2$ · Pozo Salobre <span class="text-[10px] font-mono text-slate-400">(2 NTU, 820 mg/L)</span>
+                            </span>
+                            <span id="val-w2" class="text-xs font-mono font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">35%</span>
+                        </div>
+                        <input type="range" id="m3-w2" min="0" max="100" step="1" value="35" class="w-full">
+                    </div>
+
+                    <!-- Fuente 3: Planta Ósmosis -->
+                    <div class="bg-white p-3 rounded-lg border border-slate-200/70">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-xs font-semibold text-navy-900 flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                                $w_3$ · Planta Tratada <span class="text-[10px] font-mono text-slate-400">(0.5 NTU, 60 mg/L)</span>
+                            </span>
+                            <span id="val-w3" class="text-xs font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">25%</span>
+                        </div>
+                        <input type="range" id="m3-w3" min="0" max="100" step="1" value="25" class="w-full">
+                    </div>
+                </div>
+
+                <!-- Resultado de la Combinación Lineal -->
+                <div id="m3-status-card" class="rounded-xl p-4 border transition-colors bg-amber-50 border-amber-200">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-900" id="m3-status-title">Fuera de Norma Potable</span>
+                        <i id="m3-status-icon" data-lucide="alert-triangle" class="w-4 h-4 text-amber-600"></i>
+                    </div>
+                    <p class="text-xs text-amber-800" id="m3-status-desc">
+                        Turbidez elevada (6.43 NTU > 5.0 NTU). Incrementa la proporción de Planta Tratada ($w_3$).
+                    </p>
+                </div>
+            </section>
+
+            <!-- TARJETA DE FUNDAMENTOS MATEMÁTICOS Y FÍSICOS (Dinámica por Módulo) -->
+            <section class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 flex-1 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center gap-2 text-navy-900 font-bold text-sm mb-2.5">
+                        <i data-lucide="book-open" class="w-4 h-4 text-hydro-600"></i>
+                        <span>Interpretación Física y Matemática</span>
+                    </div>
+                    <div id="theory-content" class="text-xs text-slate-600 space-y-2.5 leading-relaxed">
+                        <!-- Contenido inyectado dinámicamente -->
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400 font-mono">
+                    <span>Renderizado: HTML5 Canvas 2D</span>
+                    <span id="fps-counter">60 FPS</span>
+                </div>
+            </section>
+        </aside>
+
+        <!-- ÁREA PRINCIPAL DERECHA: Canvas de Simulación y Telemetría -->
+        <div class="lg:col-span-8 xl:col-span-8 flex flex-col gap-5">
+            
+            <!-- Tarjeta del Canvas Interactivo -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden flex flex-col">
+                <!-- Barra de estado superior del visor -->
+                <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-hydro-500 animate-pulse"></span>
+                        <span id="canvas-title" class="text-xs font-bold text-navy-900 uppercase tracking-wider">
+                            Visor Hidrodinámico · Deformación de Elemento de Control $\Omega$
+                        </span>
+                    </div>
+                    <div class="flex items-center gap-3 text-[11px] font-mono text-slate-500">
+                        <span id="canvas-hint">Arrastra los vectores base $\vec{e}_1, \vec{e}_2$ en el plano</span>
+                    </div>
+                </div>
+
+                <!-- Contenedor Responsivo del Canvas -->
+                <div id="canvas-wrapper" class="relative w-full h-[420px] sm:h-[490px] bg-white select-none">
+                    <canvas id="simCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+                    
+                    <!-- Leyenda flotante discreta -->
+                    <div id="canvas-legend" class="absolute bottom-3 left-3 bg-white/90 backdrop-blur-sm border border-slate-200/90 rounded-xl px-3 py-2 text-[11px] shadow-sm flex flex-wrap gap-3">
+                        <!-- Rellenado dinámicamente -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- PANEL DE MÉTRICAS EN TIEMPO REAL (4 KPIs adaptativos al módulo activo) -->
+            <div id="metrics-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <!-- Tarjeta KPI 1 -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/90 flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span id="kpi1-label" class="text-xs font-semibold text-slate-500">Determinante $\det(A)$</span>
+                        <span class="p-1.5 rounded-lg bg-hydro-50 text-hydro-600"><i data-lucide="maximize-2" class="w-3.5 h-3.5"></i></span>
+                    </div>
+                    <div id="kpi1-val" class="text-xl font-mono font-bold text-navy-900 my-1.5">1.000</div>
+                    <div id="kpi1-sub" class="text-[11px] font-medium text-emerald-600">Flujo Incompresible (Área constante)</div>
+                </div>
+
+                <!-- Tarjeta KPI 2 -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/90 flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span id="kpi2-label" class="text-xs font-semibold text-slate-500">Traza $\text{tr}(A)$</span>
+                        <span class="p-1.5 rounded-lg bg-navy-900/5 text-navy-800"><i data-lucide="activity" class="w-3.5 h-3.5"></i></span>
+                    </div>
+                    <div id="kpi2-val" class="text-xl font-mono font-bold text-navy-900 my-1.5">2.000</div>
+                    <div id="kpi2-sub" class="text-[11px] text-slate-500">Expansión lineal acumulada ($a+d$)</div>
+                </div>
+
+                <!-- Tarjeta KPI 3 -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/90 flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span id="kpi3-label" class="text-xs font-semibold text-slate-500">Autovalores ($\lambda_1, \lambda_2$)</span>
+                        <span class="p-1.5 rounded-lg bg-indigo-50 text-indigo-600"><i data-lucide="git-commit" class="w-3.5 h-3.5"></i></span>
+                    </div>
+                    <div id="kpi3-val" class="text-base font-mono font-bold text-navy-900 my-1.5">1.00, 1.00</div>
+                    <div id="kpi3-sub" class="text-[11px] text-slate-500">Ejes principales reales</div>
+                </div>
+
+                <!-- Tarjeta KPI 4 -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/90 flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span id="kpi4-label" class="text-xs font-semibold text-slate-500">Vorticidad Relativa ($c - b$)</span>
+                        <span class="p-1.5 rounded-lg bg-amber-50 text-amber-600"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i></span>
+                    </div>
+                    <div id="kpi4-val" class="text-xl font-mono font-bold text-navy-900 my-1.5">0.000</div>
+                    <div id="kpi4-sub" class="text-[11px] text-slate-500">Flujo irrotacional ($b = c$)</div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        // =========================================================================
+        // ESTADO GLOBAL DE LA APLICACIÓN Y MOTOR DE SIMULACIÓN
+        // =========================================================================
+        let currentModule = 1;
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        let width = 800;
+        let height = 480;
+        let dpr = window.devicePixelRatio || 1;
+        let lastTime = performance.now();
+        let frameCount = 0;
+        let animTime = 0;
+
+        // Estado Módulo 1: Matriz 2x2 A = [[a, b], [c, d]]
+        const state1 = {
+            a: 1.0, b: 0.0,
+            c: 0.0, d: 1.0,
+            targetA: 1.0, targetB: 0.0,
+            targetC: 0.0, targetD: 1.0,
+            draggingVec: null, // 'e1' o 'e2'
+            particles: []
+        };
+
+        // Inicializar partículas trazadoras de agua en [0, 1] x [0, 1] y entorno
+        for (let i = 0; i < 65; i++) {
+            state1.particles.push({
+                x: (Math.random() - 0.5) * 3.6,
+                y: (Math.random() - 0.5) * 3.6,
+                phase: Math.random() * Math.PI * 2,
+                speed: 0.3 + Math.random() * 0.4
+            });
+        }
+
+        // Estado Módulo 2: Red hidráulica de 3 nodos y 3 tuberías (Q12, Q13, Q23)
+        const state2 = {
+            b1: 120,  // Inyección Planta (L/s)
+            b2: -70,  // Demanda Norte (L/s)
+            b3: -50,  // Demanda Sur (L/s)
+            q12: 70,  // Caudal tubería 1->2
+            q13: 50,  // Caudal tubería 1->3
+            q23: 0,   // Caudal tubería 2->3
+            balanced: true,
+            imbalance: 0
+        };
+
+        // Estado Módulo 3: Mezcla y Calidad del Agua (Turbidez NTU, Salinidad mg/L)
+        const state3 = {
+            // Vectores columna de las 3 fuentes: [Turbidez (NTU), Salinidad (mg/L)]
+            sources: [
+                { name: 'Río', turb: 14.0, sal: 120, color: '#f59e0b' },
+                { name: 'Pozo', turb: 2.0, sal: 820, color: '#6366f1' },
+                { name: 'Planta', turb: 0.5, sal: 60, color: '#10b981' }
+            ],
+            w1: 0.40,
+            w2: 0.35,
+            w3: 0.25,
+            potableMaxTurb: 5.0,
+            potableMaxSal: 400.0
+        };
+
+        // =========================================================================
+        // GESTIÓN DE INTERFAZ Y NAVEGACIÓN ENTRE MÓDULOS
+        // =========================================================================
+        function switchModule(mod) {
+            currentModule = mod;
+
+            // Actualizar estilos de pestañas
+            document.querySelectorAll('.module-tab').forEach((btn, idx) => {
+                if (idx + 1 === mod) {
+                    btn.className = 'module-tab flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-hydro-600 text-white shadow-sm';
+                } else {
+                    btn.className = 'module-tab flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-300 hover:text-white hover:bg-navy-800';
+                }
+            });
+
+            // Mostrar panel de controles correspondiente
+            [1, 2, 3].forEach(i => {
+                const el = document.getElementById(`controls-${i}`);
+                if (i === mod) {
+                    el.classList.remove('hidden');
+                    el.classList.add('flex');
+                } else {
+                    el.classList.add('hidden');
+                    el.classList.remove('flex');
+                }
+            });
+
+            updateTheoryAndLegend();
+            recalculateAll();
+        }
+
+        function updateTheoryAndLegend() {
+            const theoryEl = document.getElementById('theory-content');
+            const titleEl = document.getElementById('canvas-title');
+            const hintEl = document.getElementById('canvas-hint');
+            const legendEl = document.getElementById('canvas-legend');
+
+            if (currentModule === 1) {
+                titleEl.innerHTML = 'Visor Hidrodinámico · Deformación de Elemento de Control $\\Omega$';
+                hintEl.innerHTML = 'Arrastra las puntas de $\\vec{a}_1$ (azul) o $\\vec{a}_2$ (cian) en el plano';
+                theoryEl.innerHTML = `
+                    <p>En mecánica de fluidos, el mapeo lineal $T(\\vec{x}) = A\\vec{x}$ describe cómo una parcela infinitesimal de agua $\\Omega$ se estira, cizalla o rota localmente.</p>
+                    <p><strong>Incompresibilidad ($\\det(A) = 1$):</strong> El agua líquida es prácticamente incompresible; cualquier deformación debe conservar el área/volumen ($\\text{Área}' = |\\det(A)|\\cdot \\text{Área}$).</p>
+                    <p><strong>Autovalores ($\\lambda_1, \\lambda_2$):</strong> Indican los ejes principales de deformación pura donde el fluido solo se estira o comprime sin girar.</p>
+                `;
+                legendEl.innerHTML = `
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-slate-300/60 border border-slate-400"></span>Parcela original $\\Omega_0$</span>
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-hydro-500/30 border border-hydro-600"></span>Fluido deformado $A(\\Omega_0)$</span>
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-rose-500"></span>Autovectores $\\vec{v}_1, \\vec{v}_2$</span>
+                `;
+            } else if (currentModule === 2) {
+                titleEl.innerHTML = 'Red de Distribución · Conservación de Caudal ($A\\vec{x} = \\vec{b}$)';
+                hintEl.innerHTML = 'El grosor y velocidad de flujo son proporcionales al caudal $Q_{ij}$';
+                theoryEl.innerHTML = `
+                    <p>La primera ley de Kirchhoff hidráulica exige que la suma de caudales en cada nodo sea nula: $B\\vec{q} = \\vec{b}$, donde $B$ es la <strong>matriz de incidencia</strong> nodo-tubería.</p>
+                    <p>Para que el sistema lineal tenga solución física estacionaria, el vector de demandas $\\vec{b}$ debe pertenecer al espacio columna de $B$, lo que equivale a $\\sum b_i = 0$.</p>
+                    <p>La ecuación de cierre de malla ($Q_{12} + Q_{23} - Q_{13} = 0$) garantiza la unicidad del reparto de caudales en el anillo.</p>
+                `;
+                legendEl.innerHTML = `
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Inyección ($b_i > 0$)</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Demanda ($b_i < 0$)</span>
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-1 bg-hydro-500 rounded"></span>Flujo $Q_{ij}$ (L/s)</span>
+                `;
+            } else if (currentModule === 3) {
+                titleEl.innerHTML = 'Espacio de Calidad del Agua · Combinación Lineal Convexa ($M\\vec{w}$)';
+                hintEl.innerHTML = 'El triángulo sombreado representa el conjunto de todas las mezclas posibles';
+                theoryEl.innerHTML = `
+                    <p>Cada fuente hídrica es un vector columna $\\vec{v}_i = (\\text{Turbidez}_i, \\text{Salinidad}_i)^T$. La mezcla resultante es la transformación lineal $\\vec{c} = M\\vec{w}$.</p>
+                    <p>Al cumplirse $w_i \\ge 0$ y $\\sum w_i = 1$, el vector $\\vec{c}$ recorre la <strong>envoltura convexa</strong> (triángulo) generada por las tres fuentes.</p>
+                    <p>El tratamiento es viable si la intersección entre el triángulo convexo y la región normativa potable es no vacía.</p>
+                `;
+                legendEl.innerHTML = `
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-emerald-500/20 border border-emerald-500"></span>Zona Agua Potable</span>
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-hydro-500/20 border border-hydro-600"></span>Envoltura Convexa</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-navy-900"></span>Mezcla Resultante $\\vec{c}$</span>
+                `;
+            }
+
+            if (window.MathJax && window.MathJax.typesetPromise) {
+                window.MathJax.typesetPromise([theoryEl, titleEl, hintEl, legendEl]).catch(() => {});
+            }
+        }
+
+        // =========================================================================
+        // LÓGICA MATEMÁTICA MÓDULO 1: ÁLGEBRA LINEAL DE DEFORMACIÓN
+        // =========================================================================
+        function syncSliders1() {
+            document.getElementById('m1-a').value = state1.targetA;
+            document.getElementById('m1-b').value = state1.targetB;
+            document.getElementById('m1-c').value = state1.targetC;
+            document.getElementById('m1-d').value = state1.targetD;
+
+            document.getElementById('val-m1-a').textContent = state1.targetA.toFixed(2);
+            document.getElementById('val-m1-b').textContent = state1.targetB.toFixed(2);
+            document.getElementById('val-m1-c').textContent = state1.targetC.toFixed(2);
+            document.getElementById('val-m1-d').textContent = state1.targetD.toFixed(2);
+        }
+
+        function applyPreset1(type) {
+            if (type === 'shear') {
+                // Flujo cortante en tubería (Couette / Poiseuille local): det = 1
+                state1.targetA = 1.0; state1.targetB = 0.85;
+                state1.targetC = 0.0; state1.targetD = 1.0;
+            } else if (type === 'incompressible') {
+                // Estrechamiento Venturi incompresible: a*d = 1
+                state1.targetA = 1.60; state1.targetB = 0.0;
+                state1.targetC = 0.0; state1.targetD = 0.625;
+            } else if (type === 'vortex') {
+                // Rotación pura de 35 grados
+                const rad = 35 * Math.PI / 180;
+                state1.targetA = Number(Math.cos(rad).toFixed(2));
+                state1.targetB = Number((-Math.sin(rad)).toFixed(2));
+                state1.targetC = Number(Math.sin(rad).toFixed(2));
+                state1.targetD = Number(Math.cos(rad).toFixed(2));
+            } else if (type === 'irrotational') {
+                // Matriz simétrica (b = c) -> Vorticidad nula
+                state1.targetA = 1.25; state1.targetB = 0.45;
+                state1.targetC = 0.45; state1.targetD = 0.95;
+            }
+            syncSliders1();
+            updateMetrics1();
+        }
+
+        function resetModule1() {
+            state1.targetA = 1.0; state1.targetB = 0.0;
+            state1.targetC = 0.0; state1.targetD = 1.0;
+            syncSliders1();
+            updateMetrics1();
+        }
+
+        function computeEigen2x2(a, b, c, d) {
+            const tr = a + d;
+            const det = a * d - b * c;
+            const disc = tr * tr - 4 * det;
+
+            if (disc >= 0) {
+                const sqrtDisc = Math.sqrt(disc);
+                const l1 = (tr + sqrtDisc) / 2;
+                const l2 = (tr - sqrtDisc) / 2;
+
+                const getVec = (lambda) => {
+                    if (Math.abs(b) > 1e-5) {
+                        const len = Math.hypot(b, lambda - a);
+                        return { x: b / len, y: (lambda - a) / len };
+                    } else if (Math.abs(c) > 1e-5) {
+                        const len = Math.hypot(lambda - d, c);
+                        return { x: (lambda - d) / len, y: c / len };
+                    } else {
+                        return Math.abs(lambda - a) < 1e-5 ? { x: 1, y: 0 } : { x: 0, y: 1 };
+                    }
+                };
+
+                return {
+                    real: true,
+                    l1, l2,
+                    v1: getVec(l1),
+                    v2: getVec(l2)
+                };
+            } else {
+                const realPart = tr / 2;
+                const imagPart = Math.sqrt(-disc) / 2;
+                return {
+                    real: false,
+                    realPart,
+                    imagPart
+                };
+            }
+        }
+
+        function updateMetrics1() {
+            if (currentModule !== 1) return;
+            const { a, b, c, d } = state1;
+            const det = a * d - b * c;
+            const tr = a + d;
+            const vort = c - b;
+            const eigen = computeEigen2x2(a, b, c, d);
+
+            document.getElementById('kpi1-label').innerHTML = 'Determinante $\\det(A)$';
+            document.getElementById('kpi1-val').textContent = det.toFixed(3);
+            const kpi1Sub = document.getElementById('kpi1-sub');
+            if (Math.abs(det - 1.0) < 0.04) {
+                kpi1Sub.textContent = 'Incompresible (Conserva volumen)';
+                kpi1Sub.className = 'text-[11px] font-semibold text-emerald-600';
+            } else if (Math.abs(det) < 0.03) {
+                kpi1Sub.textContent = 'Singular (Colapso de dimensión)';
+                kpi1Sub.className = 'text-[11px] font-semibold text-rose-600';
+            } else if (det < 0) {
+                kpi1Sub.textContent = 'Inversión de orientación';
+                kpi1Sub.className = 'text-[11px] font-semibold text-amber-600';
+            } else if (det > 1) {
+                kpi1Sub.textContent = `Expansión volumétrica (+${((det - 1) * 100).toFixed(0)}%)`;
+                kpi1Sub.className = 'text-[11px] font-medium text-hydro-700';
+            } else {
+                kpi1Sub.textContent = `Compresión volumétrica (${((det - 1) * 100).toFixed(0)}%)`;
+                kpi1Sub.className = 'text-[11px] font-medium text-indigo-600';
+            }
+
+            document.getElementById('kpi2-label').innerHTML = 'Traza $\\text{tr}(A)$';
+            document.getElementById('kpi2-val').textContent = tr.toFixed(3);
+            document.getElementById('kpi2-sub').textContent = `Divergencia neta: ${(tr - 2).toFixed(2)}`;
+
+            document.getElementById('kpi3-label').innerHTML = 'Autovalores ($\\lambda_1, \\lambda_2$)';
+            if (eigen.real) {
+                document.getElementById('kpi3-val').textContent = `${eigen.l1.toFixed(2)}, ${eigen.l2.toFixed(2)}`;
+                document.getElementById('kpi3-sub').textContent = 'Ejes principales reales activos';
+            } else {
+                document.getElementById('kpi3-val').textContent = `${eigen.realPart.toFixed(2)} ± ${eigen.imagPart.toFixed(2)}i`;
+                document.getElementById('kpi3-sub').textContent = 'Complejos (Flujo rotacional)';
+            }
+
+            document.getElementById('kpi4-label').innerHTML = 'Vorticidad ($c - b$)';
+            document.getElementById('kpi4-val').textContent = vort.toFixed(3);
+            document.getElementById('kpi4-sub').textContent = Math.abs(vort) < 0.03 ? 'Flujo irrotacional (Simétrico)' : (vort > 0 ? 'Giro antihorario (+ω)' : 'Giro horario (-ω)');
+        }
+
+        // =========================================================================
+        // LÓGICA MATEMÁTICA MÓDULO 2: SISTEMA LINEAL DE RED HIDRÁULICA
+        // =========================================================================
+        function resetModule2() {
+            state2.b1 = 120;
+            state2.b2 = -70;
+            state2.b3 = -50;
+            document.getElementById('m2-autobalance').checked = true;
+            document.getElementById('m2-n1').value = 120;
+            document.getElementById('m2-n2').value = -70;
+            document.getElementById('m2-n3').value = -50;
+            solveNetwork2();
+        }
+
+        function solveNetwork2() {
+            const autoBal = document.getElementById('m2-autobalance').checked;
+            let b2 = Number(document.getElementById('m2-n2').value);
+            let b3 = Number(document.getElementById('m2-n3').value);
+            let b1 = Number(document.getElementById('m2-n1').value);
+
+            if (autoBal) {
+                b1 = Math.min(200, Math.max(0, -(b2 + b3)));
+                document.getElementById('m2-n1').value = b1;
+            }
+
+            state2.b1 = b1;
+            state2.b2 = b2;
+            state2.b3 = b3;
+
+            document.getElementById('val-n1').textContent = `+${b1} L/s`;
+            document.getElementById('val-n2').textContent = `${b2} L/s`;
+            document.getElementById('val-n3').textContent = `${b3} L/s`;
+
+            // Balance de masa global: b1 + b2 + b3
+            const imbalance = b1 + b2 + b3;
+            state2.imbalance = imbalance;
+            state2.balanced = Math.abs(imbalance) < 0.1;
+
+            // Sistema lineal de 3x3:
+            // Ecuación Nodo 1:  q12 + q13       = b1
+            // Ecuación Nodo 2: -q12       + q23 = b2
+            // Cierre hidráulico (resistencias iguales): q12 - q13 + q23 = 0
+            // Resolviendo analíticamente por eliminación Gaussiana:
+            // Sumando (1) y (2): q13 + q23 = b1 + b2
+            // Restando cierre (q12 - q13 + q23 = 0) -> q12 = q13 - q23
+            // De (1): 2*q13 - q23 = b1  =>  q23 = 2*q13 - b1
+            // Sustituyendo en (q13 + q23 = b1 + b2): 3*q13 - b1 = b1 + b2 => q13 = (2*b1 + b2) / 3
+            const q13 = (2 * b1 + b2) / 3;
+            const q12 = b1 - q13;
+            const q23 = b2 + q12;
+
+            state2.q12 = q12;
+            state2.q13 = q13;
+            state2.q23 = q23;
+
+            // Actualizar matriz visual en el panel izquierdo
+            const matEl = document.getElementById('m2-matrix-display');
+            matEl.textContent =
+`┌  1   1   0 ┐ ┌ Q12 ┐   ┌ ${String(b1).padStart(4)} ┐ (Nodo 1)
+│ -1   0   1 │ │ Q13 │ = │ ${String(b2).padStart(4)} │ (Nodo 2)
+└  1  -1   1 ┘ └ Q23 ┘   └    0 ┘ (Malla)`;
+
+            if (currentModule !== 2) return;
+
+            document.getElementById('kpi1-label').textContent = 'Caudal Tubería T1 (N1→N2)';
+            document.getElementById('kpi1-val').textContent = `${q12.toFixed(1)} L/s`;
+            document.getElementById('kpi1-sub').textContent = q12 >= 0 ? 'Sentido nominal N1 → N2' : 'Flujo invertido N2 → N1';
+
+            document.getElementById('kpi2-label').textContent = 'Caudal Tubería T2 (N1→N3)';
+            document.getElementById('kpi2-val').textContent = `${q13.toFixed(1)} L/s`;
+            document.getElementById('kpi2-sub').textContent = q13 >= 0 ? 'Sentido nominal N1 → N3' : 'Flujo invertido N3 → N1';
+
+            document.getElementById('kpi3-label').textContent = 'Caudal Interconexión T3';
+            document.getElementById('kpi3-val').textContent = `${q23.toFixed(1)} L/s`;
+            document.getElementById('kpi3-sub').textContent = q23 >= 0 ? 'Transferencia N2 → N3' : 'Transferencia N3 → N2';
+
+            document.getElementById('kpi4-label').textContent = 'Balance Global (∑ bᵢ)';
+            document.getElementById('kpi4-val').textContent = `${imbalance > 0 ? '+' : ''}${imbalance.toFixed(0)} L/s`;
+            const kpi4Sub = document.getElementById('kpi4-sub');
+            if (state2.balanced) {
+                kpi4Sub.textContent = 'Sistema consistente (Masa conservada)';
+                kpi4Sub.className = 'text-[11px] font-semibold text-emerald-600';
+            } else {
+                kpi4Sub.textContent = 'Alerta: Déficit/Exceso en Nodo N3';
+                kpi4Sub.className = 'text-[11px] font-semibold text-rose-600';
+            }
+        }
+
+        // =========================================================================
+        // LÓGICA MATEMÁTICA MÓDULO 3: COMBINACIONES LINEALES DE CALIDAD
+        // =========================================================================
+        function resetModule3() {
+            document.getElementById('m3-w1').value = 40;
+            document.getElementById('m3-w2').value = 35;
+            document.getElementById('m3-w3').value = 25;
+            updateWeights3(1);
+        }
+
+        function updateWeights3(changedIdx) {
+            let v1 = Number(document.getElementById('m3-w1').value);
+            let v2 = Number(document.getElementById('m3-w2').value);
+            let v3 = Number(document.getElementById('m3-w3').value);
+
+            // Normalizar para garantizar combinación convexa w1 + w2 + w3 = 100%
+            let sum = v1 + v2 + v3;
+            if (sum === 0) {
+                v3 = 100;
+                sum = 100;
+            }
+
+            // Ajuste proporcional de los otros dos deslizadores
+            if (changedIdx === 1) {
+                const rem = 100 - v1;
+                const otherSum = v2 + v3;
+                if (otherSum > 0) {
+                    v2 = Math.round(rem * (v2 / otherSum));
+                    v3 = rem - v2;
+                } else {
+                    v2 = Math.floor(rem / 2);
+                    v3 = rem - v2;
+                }
+            } else if (changedIdx === 2) {
+                const rem = 100 - v2;
+                const otherSum = v1 + v3;
+                if (otherSum > 0) {
+                    v1 = Math.round(rem * (v1 / otherSum));
+                    v3 = rem - v1;
+                } else {
+                    v1 = Math.floor(rem / 2);
+                    v3 = rem - v1;
+                }
+            } else if (changedIdx === 3) {
+                const rem = 100 - v3;
+                const otherSum = v1 + v2;
+                if (otherSum > 0) {
+                    v1 = Math.round(rem * (v1 / otherSum));
+                    v2 = rem - v1;
+                } else {
+                    v1 = Math.floor(rem / 2);
+                    v2 = rem - v1;
+                }
+            }
+
+            document.getElementById('m3-w1').value = v1;
+            document.getElementById('m3-w2').value = v2;
+            document.getElementById('m3-w3').value = v3;
+
+            state3.w1 = v1 / 100;
+            state3.w2 = v2 / 100;
+            state3.w3 = v3 / 100;
+
+            document.getElementById('val-w1').textContent = `${v1}%`;
+            document.getElementById('val-w2').textContent = `${v2}%`;
+            document.getElementById('val-w3').textContent = `${v3}%`;
+
+            // Multiplicación Matriz-Vector: c = M * w
+            const s = state3.sources;
+            const resTurb = state3.w1 * s[0].turb + state3.w2 * s[1].turb + state3.w3 * s[2].turb;
+            const resSal = state3.w1 * s[0].sal + state3.w2 * s[1].sal + state3.w3 * s[2].sal;
+
+            const isPotable = resTurb <= state3.potableMaxTurb && resSal <= state3.potableMaxSal;
+
+            const card = document.getElementById('m3-status-card');
+            const title = document.getElementById('m3-status-title');
+            const desc = document.getElementById('m3-status-desc');
+
+            if (isPotable) {
+                card.className = 'rounded-xl p-4 border transition-colors bg-emerald-50 border-emerald-200';
+                title.className = 'text-xs font-bold uppercase tracking-wider text-emerald-900';
+                title.textContent = '✓ Calidad Apta para Consumo Humano';
+                desc.className = 'text-xs text-emerald-800';
+                desc.textContent = `La combinación lineal cumple la norma OMS (${resTurb.toFixed(2)} NTU ≤ 5 NTU y ${resSal.toFixed(0)} mg/L ≤ 400 mg/L).`;
+            } else {
+                card.className = 'rounded-xl p-4 border transition-colors bg-amber-50 border-amber-200';
+                title.className = 'text-xs font-bold uppercase tracking-wider text-amber-900';
+                title.textContent = '⚠ Fuera de Norma Potable';
+                desc.className = 'text-xs text-amber-800';
+                let reasons = [];
+                if (resTurb > state3.potableMaxTurb) reasons.push(`Turbidez (${resTurb.toFixed(2)} > 5.0 NTU)`);
+                if (resSal > state3.potableMaxSal) reasons.push(`Salinidad (${resSal.toFixed(0)} > 400 mg/L)`);
+                desc.textContent = `Excede límite en: ${reasons.join(' y ')}. Aumenta la fracción de Planta Tratada (w₃).`;
+            }
+
+            if (currentModule !== 3) return;
+
+            document.getElementById('kpi1-label').textContent = 'Turbidez Resultante';
+            document.getElementById('kpi1-val').textContent = `${resTurb.toFixed(2)} NTU`;
+            document.getElementById('kpi1-sub').textContent = resTurb <= 5 ? 'Cumple estándar (≤ 5.0 NTU)' : 'Supera límite máximo';
+
+            document.getElementById('kpi2-label').textContent = 'Salinidad Resultante';
+            document.getElementById('kpi2-val').textContent = `${resSal.toFixed(0)} mg/L`;
+            document.getElementById('kpi2-sub').textContent = resSal <= 400 ? 'Cumple estándar (≤ 400 mg/L)' : 'Agua salobre';
+
+            document.getElementById('kpi3-label').textContent = 'Costo Estimado Mezcla';
+            // Costo ficticio realista por m3: Río $0.15, Pozo $0.25, Ósmosis $0.85
+            const cost = state3.w1 * 0.15 + state3.w2 * 0.25 + state3.w3 * 0.85;
+            document.getElementById('kpi3-val').textContent = `$${cost.toFixed(2)} / m³`;
+            document.getElementById('kpi3-sub').textContent = 'Optimización lineal de operación';
+
+            document.getElementById('kpi4-label').textContent = 'Estado Normativo';
+            document.getElementById('kpi4-val').textContent = isPotable ? 'POTABLE' : 'NO APTA';
+            document.getElementById('kpi4-sub').textContent = `Suma convexa: ${(state3.w1 + state3.w2 + state3.w3).toFixed(2)}`;
+        }
+
+        function recalculateAll() {
+            if (currentModule === 1) updateMetrics1();
+            if (currentModule === 2) solveNetwork2();
+            if (currentModule === 3) updateWeights3(0);
+        }
+
+        // =========================================================================
+        // EVENTOS DE ENTRADA Y ARRASTRE INTERACTIVO EN CANVAS
+        // =========================================================================
+        ['a', 'b', 'c', 'd'].forEach(key => {
+            document.getElementById(`m1-${key}`).addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                state1[`target${key.toUpperCase()}`] = val;
+                document.getElementById(`val-m1-${key}`).textContent = val.toFixed(2);
+            });
+        });
+
+        ['n1', 'n2', 'n3'].forEach(key => {
+            document.getElementById(`m2-${key}`).addEventListener('input', (e) => {
+                if (key === 'n1') document.getElementById('m2-autobalance').checked = false;
+                solveNetwork2();
+            });
+        });
+        document.getElementById('m2-autobalance').addEventListener('change', solveNetwork2);
+
+        document.getElementById('m3-w1').addEventListener('input', () => updateWeights3(1));
+        document.getElementById('m3-w2').addEventListener('input', () => updateWeights3(2));
+        document.getElementById('m3-w3').addEventListener('input', () => updateWeights3(3));
+
+        // Coordenadas de pantalla <-> mundo para Módulo 1
+        function worldToScreen1(wx, wy) {
+            const scale = Math.min(width, height) * 0.22;
+            return {
+                x: width / 2 + wx * scale,
+                y: height / 2 - wy * scale
+            };
+        }
+
+        function screenToWorld1(sx, sy) {
+            const scale = Math.min(width, height) * 0.22;
+            return {
+                x: (sx - width / 2) / scale,
+                y: -(sy - height / 2) / scale
+            };
+        }
+
+        function getPointerPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+
+        function handlePointerDown(e) {
+            if (currentModule !== 1) return;
+            const pos = getPointerPos(e);
+            const p1 = worldToScreen1(state1.a, state1.c);
+            const p2 = worldToScreen1(state1.b, state1.d);
+
+            if (Math.hypot(pos.x - p1.x, pos.y - p1.y) < 22) {
+                state1.draggingVec = 'e1';
+            } else if (Math.hypot(pos.x - p2.x, pos.y - p2.y) < 22) {
+                state1.draggingVec = 'e2';
+            }
+        }
+
+        function handlePointerMove(e) {
+            if (currentModule !== 1 || !state1.draggingVec) return;
+            if (e.cancelable) e.preventDefault();
+            const pos = getPointerPos(e);
+            const w = screenToWorld1(pos.x, pos.y);
+            const clamp = (v, min, max) => Math.max(min, Math.min(max, Math.round(v * 20) / 20));
+
+            if (state1.draggingVec === 'e1') {
+                state1.targetA = clamp(w.x, -2, 2.5);
+                state1.targetC = clamp(w.y, -2, 2);
+            } else if (state1.draggingVec === 'e2') {
+                state1.targetB = clamp(w.x, -2, 2);
+                state1.targetD = clamp(w.y, -2, 2.5);
+            }
+            syncSliders1();
+        }
+
+        function handlePointerUp() {
+            state1.draggingVec = null;
+        }
+
+        canvas.addEventListener('mousedown', handlePointerDown);
+        window.addEventListener('mousemove', handlePointerMove);
+        window.addEventListener('mouseup', handlePointerUp);
+        canvas.addEventListener('touchstart', handlePointerDown, { passive: false });
+        window.addEventListener('touchmove', handlePointerMove, { passive: false });
+        window.addEventListener('touchend', handlePointerUp);
+
+        // =========================================================================
+        // RENDERIZADO EN CANVAS 2D (60 FPS)
+        // =========================================================================
+        function resizeCanvas() {
+            const wrapper = document.getElementById('canvas-wrapper');
+            width = wrapper.clientWidth;
+            height = wrapper.clientHeight;
+            dpr = window.devicePixelRatio || 1;
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function drawArrow(ctx, x1, y1, x2, y2, color, lineWidth = 2.5, headLen = 10) {
+            const angle = Math.atan2(y2 - y1, x2 - x1);
+            const len = Math.hypot(x2 - x1, y2 - y1);
+            if (len < 2) return;
+
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.lineWidth = lineWidth;
+            ctx.lineCap = 'round';
+
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(x2, y2);
+            ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+            ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // -------------------------------------------------------------------------
+        // RENDER MÓDULO 1: ELEMENTO DE FLUIDO Y AUTOVECTORES
+        // -------------------------------------------------------------------------
+        function renderModule1(dt) {
+            // Interpolación suave hacia los valores objetivo de la matriz
+            const lerp = 1 - Math.pow(0.001, dt);
+            state1.a += (state1.targetA - state1.a) * lerp;
+            state1.b += (state1.targetB - state1.b) * lerp;
+            state1.c += (state1.targetC - state1.c) * lerp;
+            state1.d += (state1.targetD - state1.d) * lerp;
+
+            updateMetrics1();
+
+            const scale = Math.min(width, height) * 0.22;
+            const cx = width / 2;
+            const cy = height / 2;
+
+            // 1. Retícula cartesiana de fondo
+            ctx.strokeStyle = '#f1f5f9';
+            ctx.lineWidth = 1;
+            const step = scale * 0.5;
+            for (let x = cx % step; x < width; x += step) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+            }
+            for (let y = cy % step; y < height; y += step) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+            }
+
+            // Ejes principales X e Y
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(0, cy); ctx.lineTo(width, cy);
+            ctx.moveTo(cx, 0); ctx.lineTo(cx, height);
+            ctx.stroke();
+
+            // 2. Campo de velocidades continuo v(x) = (A - I)x
+            if (document.getElementById('m1-show-field').checked) {
+                ctx.save();
+                for (let gx = -2; gx <= 2; gx += 0.5) {
+                    for (let gy = -1.5; gy <= 1.5; gy += 0.5) {
+                        if (Math.abs(gx) < 0.01 && Math.abs(gy) < 0.01) continue;
+                        const vx = (state1.a - 1) * gx + state1.b * gy;
+                        const vy = state1.c * gx + (state1.d - 1) * gy;
+                        const mag = Math.hypot(vx, vy);
+                        if (mag > 0.02) {
+                            const pStart = worldToScreen1(gx, gy);
+                            const clampedMag = Math.min(mag, 0.45);
+                            const pEnd = worldToScreen1(gx + (vx / mag) * clampedMag * 0.65, gy + (vy / mag) * clampedMag * 0.65);
+                            drawArrow(ctx, pStart.x, pStart.y, pEnd.x, pEnd.y, 'rgba(6, 182, 212, 0.28)', 1.3, 5);
+                        }
+                    }
+                }
+                ctx.restore();
+            }
+
+            // 3. Cuadrado unitario original [0,1]x[0,1] (Referencia antes de deformar)
+            const o0 = worldToScreen1(0, 0);
+            const o1 = worldToScreen1(1, 0);
+            const o2 = worldToScreen1(1, 1);
+            const o3 = worldToScreen1(0, 1);
+
+            ctx.save();
+            ctx.setLineDash([5, 5]);
+            ctx.strokeStyle = '#94a3b8';
+            ctx.fillStyle = 'rgba(226, 232, 240, 0.35)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(o0.x, o0.y); ctx.lineTo(o1.x, o1.y);
+            ctx.lineTo(o2.x, o2.y); ctx.lineTo(o3.x, o3.y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+
+            // 4. Paralelogramo deformado del fluido A([0,1]x[0,1])
+            const t0 = worldToScreen1(0, 0);
+            const t1 = worldToScreen1(state1.a, state1.c);
+            const t2 = worldToScreen1(state1.a + state1.b, state1.c + state1.d);
+            const t3 = worldToScreen1(state1.b, state1.d);
+
+            const det = state1.a * state1.d - state1.b * state1.c;
+            const fillCol = det >= 0 ? 'rgba(6, 182, 212, 0.22)' : 'rgba(244, 63, 94, 0.20)';
+            const strokeCol = det >= 0 ? '#0891b2' : '#e11d48';
+
+            ctx.save();
+            ctx.fillStyle = fillCol;
+            ctx.strokeStyle = strokeCol;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(t0.x, t0.y); ctx.lineTo(t1.x, t1.y);
+            ctx.lineTo(t2.x, t2.y); ctx.lineTo(t3.x, t3.y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Malla interna del elemento de agua (subdivisiones)
+            ctx.strokeStyle = det >= 0 ? 'rgba(8, 145, 178, 0.25)' : 'rgba(225, 29, 72, 0.25)';
+            ctx.lineWidth = 1;
+            for (let k = 1; k < 4; k++) {
+                const f = k / 4;
+                const pA = worldToScreen1(f * state1.a, f * state1.c);
+                const pB = worldToScreen1(f * state1.a + state1.b, f * state1.c + state1.d);
+                ctx.beginPath(); ctx.moveTo(pA.x, pA.y); ctx.lineTo(pB.x, pB.y); ctx.stroke();
+
+                const pC = worldToScreen1(f * state1.b, f * state1.d);
+                const pD = worldToScreen1(state1.a + f * state1.b, state1.c + f * state1.d);
+                ctx.beginPath(); ctx.moveTo(pC.x, pC.y); ctx.lineTo(pD.x, pD.y); ctx.stroke();
+            }
+            ctx.restore();
+
+            // 5. Partículas trazadoras dentro del elemento fluido
+            ctx.save();
+            state1.particles.forEach((p, idx) => {
+                // Partículas internas en [0.08, 0.92]^2 mapeadas por A
+                const u = 0.1 + ((idx * 0.6180339) % 0.8);
+                const v = 0.1 + (((idx * 17) % 23) / 23) * 0.8;
+                const jitterX = Math.sin(animTime * 2 + p.phase) * 0.015;
+                const jitterY = Math.cos(animTime * 2 + p.phase) * 0.015;
+
+                const px = state1.a * (u + jitterX) + state1.b * (v + jitterY);
+                const py = state1.c * (u + jitterX) + state1.d * (v + jitterY);
+                const sp = worldToScreen1(px, py);
+
+                ctx.fillStyle = det >= 0 ? '#0369a1' : '#be123c';
+                ctx.beginPath();
+                ctx.arc(sp.x, sp.y, 2.4, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.restore();
+
+            // 6. Autovectores principales si son reales
+            if (document.getElementById('m1-show-eigen').checked) {
+                const eigen = computeEigen2x2(state1.a, state1.b, state1.c, state1.d);
+                if (eigen.real) {
+                    const drawEigenLine = (vec, lambda, label) => {
+                        const pPos = worldToScreen1(vec.x * 2.2, vec.y * 2.2);
+                        const pNeg = worldToScreen1(-vec.x * 2.2, -vec.y * 2.2);
+                        ctx.save();
+                        ctx.setLineDash([4, 4]);
+                        ctx.strokeStyle = 'rgba(225, 29, 72, 0.55)';
+                        ctx.lineWidth = 1.5;
+                        ctx.beginPath();
+                        ctx.moveTo(pNeg.x, pNeg.y);
+                        ctx.lineTo(pPos.x, pPos.y);
+                        ctx.stroke();
+                        ctx.restore();
+
+                        const tip = worldToScreen1(vec.x * lambda, vec.y * lambda);
+                        drawArrow(ctx, cx, cy, tip.x, tip.y, '#e11d48', 2.2, 8);
+                        ctx.fillStyle = '#be123c';
+                        ctx.font = '600 11px "JetBrains Mono"';
+                        ctx.fillText(`${label}=${lambda.toFixed(2)}`, tip.x + 6, tip.y - 6);
+                    };
+                    drawEigenLine(eigen.v1, eigen.l1, 'λ₁');
+                    drawEigenLine(eigen.v2, eigen.l2, 'λ₂');
+                }
+            }
+
+            // 7. Vectores columna de la matriz A (a1, a2) con tiradores interactivos
+            drawArrow(ctx, cx, cy, t1.x, t1.y, '#0a2540', 3, 10);
+            drawArrow(ctx, cx, cy, t3.x, t3.y, '#0891b2', 3, 10);
+
+            // Nodos interactivos en las puntas
+            [
+                { pt: t1, color: '#0a2540', label: 'a₁' },
+                { pt: t3, color: '#0891b2', label: 'a₂' }
+            ].forEach(item => {
+                ctx.fillStyle = '#ffffff';
+                ctx.strokeStyle = item.color;
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(item.pt.x, item.pt.y, 6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = item.color;
+                ctx.font = 'bold 12px "JetBrains Mono"';
+                ctx.fillText(item.label, item.pt.x + 10, item.pt.y + 4);
+            });
+        }
+
+        // -------------------------------------------------------------------------
+        // RENDER MÓDULO 2: RED HIDRÁULICA DE 3 NODOS Y TUBERÍAS ANIMADAS
+        // -------------------------------------------------------------------------
+        function renderModule2(dt) {
+            // Fondo técnico limpio
+            ctx.strokeStyle = '#f8fafc';
+            ctx.lineWidth = 1;
+            for (let x = 0; x < width; x += 32) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+            }
+            for (let y = 0; y < height; y += 32) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+            }
+
+            // Posiciones triangulares responsivas de los 3 nodos
+            const n1 = { x: width * 0.24, y: height * 0.50, name: 'N1 · Planta Bombeo', b: state2.b1, color: '#10b981' };
+            const n2 = { x: width * 0.72, y: height * 0.24, name: 'N2 · Zona Norte', b: state2.b2, color: '#0891b2' };
+            const n3 = { x: width * 0.72, y: height * 0.76, name: 'N3 · Zona Sur', b: state2.b3, color: '#f59e0b' };
+
+            const drawPipe = (from, to, flow, label) => {
+                const absFlow = Math.abs(flow);
+                const pipeWidth = Math.max(8, Math.min(26, 8 + absFlow * 0.14));
+
+                // Carcasa exterior de tubería
+                ctx.save();
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = pipeWidth + 4;
+                ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(to.x, to.y); ctx.stroke();
+
+                // Interior de agua
+                ctx.strokeStyle = '#e0f2fe';
+                ctx.lineWidth = pipeWidth;
+                ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(to.x, to.y); ctx.stroke();
+
+                // Partículas de flujo animadas
+                const start = flow >= 0 ? from : to;
+                const end = flow >= 0 ? to : from;
+                const dx = end.x - start.x;
+                const dy = end.y - start.y;
+                const len = Math.hypot(dx, dy);
+                const angle = Math.atan2(dy, dx);
+
+                if (absFlow > 0.5) {
+                    const speed = (absFlow / 120) * 140; // px/s
+                    const spacing = 36;
+                    const offset = (animTime * speed) % spacing;
+
+                    ctx.fillStyle = '#0284c7';
+                    for (let d = offset; d < len - 24; d += spacing) {
+                        if (d < 24) continue;
+                        const px = start.x + (dx / len) * d;
+                        const py = start.y + (dy / len) * d;
+
+                        ctx.save();
+                        ctx.translate(px, py);
+                        ctx.rotate(angle);
+                        ctx.beginPath();
+                        ctx.moveTo(6, 0);
+                        ctx.lineTo(-4, -4);
+                        ctx.lineTo(-2, 0);
+                        ctx.lineTo(-4, 4);
+                        ctx.closePath();
+                        ctx.fill();
+                        ctx.restore();
+                    }
+                }
+
+                // Etiqueta del caudal en el punto medio
+                const mx = (from.x + to.x) / 2;
+                const my = (from.y + to.y) / 2;
+                ctx.fillStyle = '#ffffff';
+                ctx.strokeStyle = '#bae6fd';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.roundRect(mx - 44, my - 14, 88, 28, 8);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#0a2540';
+                ctx.font = 'bold 11px "JetBrains Mono"';
+                ctx.textAlign = 'center';
+                ctx.fillText(`${label}: ${flow.toFixed(1)}`, mx, my + 4);
+                ctx.restore();
+            };
+
+            // Dibujar las 3 tuberías
+            drawPipe(n1, n2, state2.q12, 'Q₁₂');
+            drawPipe(n1, n3, state2.q13, 'Q₁₃');
+            drawPipe(n2, n3, state2.q23, 'Q₂₃');
+
+            // Dibujar vectores externos de inyección / demanda en los nodos
+            // Inyección N1 entra desde la izquierda
+            drawArrow(ctx, n1.x - 85, n1.y, n1.x - 28, n1.y, '#10b981', 3.5, 10);
+            // Demanda N2 sale hacia la derecha
+            drawArrow(ctx, n2.x + 28, n2.y, n2.x + 85, n2.y, '#e11d48', 3.5, 10);
+            // Demanda N3 sale hacia la derecha
+            drawArrow(ctx, n3.x + 28, n3.y, n3.x + 85, n3.y, '#e11d48', 3.5, 10);
+
+            // Dibujar los 3 nodos
+            [n1, n2, n3].forEach(node => {
+                ctx.save();
+                ctx.fillStyle = '#ffffff';
+                ctx.strokeStyle = node.color;
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(node.x, node.y, 24, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#0a2540';
+                ctx.font = 'bold 12px "JetBrains Mono"';
+                ctx.textAlign = 'center';
+                ctx.fillText(`${node.b > 0 ? '+' : ''}${node.b}`, node.x, node.y + 4);
+
+                ctx.font = '600 12px "Inter"';
+                ctx.fillStyle = '#334155';
+                ctx.fillText(node.name, node.x, node.y - 34);
+                ctx.restore();
+            });
+
+            // Aviso visual si no hay conservación de masa
+            if (!state2.balanced) {
+                ctx.save();
+                ctx.fillStyle = 'rgba(254, 226, 226, 0.95)';
+                ctx.strokeStyle = '#f43f5e';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.roundRect(width / 2 - 190, 16, 380, 34, 10);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#9f1239';
+                ctx.font = '600 12px "Inter"';
+                ctx.textAlign = 'center';
+                ctx.fillText(`⚠ Violación de conservación: ∑bᵢ = ${state2.imbalance > 0 ? '+' : ''}${state2.imbalance} L/s ≠ 0`, width / 2, 37);
+                ctx.restore();
+            }
+        }
+
+        // -------------------------------------------------------------------------
+        // RENDER MÓDULO 3: PLANO DE CALIDAD DEL AGUA Y ENVOLTURA CONVEXA
+        // -------------------------------------------------------------------------
+        function renderModule3() {
+            const padL = 68, padR = 36, padT = 32, padB = 52;
+            const plotW = width - padL - padR;
+            const plotH = height - padT - padB;
+
+            // Rangos de los ejes: X = Salinidad [0, 1000 mg/L], Y = Turbidez [0, 16 NTU]
+            const maxSal = 1000;
+            const maxTurb = 16;
+
+            const toScreen = (turb, sal) => ({
+                x: padL + (sal / maxSal) * plotW,
+                y: padT + plotH - (turb / maxTurb) * plotH
+            });
+
+            // 1. Retícula y ejes
+            ctx.strokeStyle = '#f1f5f9';
+            ctx.lineWidth = 1;
+            for (let s = 0; s <= maxSal; s += 200) {
+                const p = toScreen(0, s);
+                ctx.beginPath(); ctx.moveTo(p.x, padT); ctx.lineTo(p.x, padT + plotH); ctx.stroke();
+                ctx.fillStyle = '#64748b';
+                ctx.font = '11px "JetBrains Mono"';
+                ctx.textAlign = 'center';
+                ctx.fillText(`${s}`, p.x, padT + plotH + 18);
+            }
+            for (let t = 0; t <= maxTurb; t += 4) {
+                const p = toScreen(t, 0);
+                ctx.beginPath(); ctx.moveTo(padL, p.y); ctx.lineTo(padL + plotW, p.y); ctx.stroke();
+                ctx.fillStyle = '#64748b';
+                ctx.font = '11px "JetBrains Mono"';
+                ctx.textAlign = 'right';
+                ctx.fillText(`${t}`, padL - 10, p.y + 4);
+            }
+
+            // Etiquetas de ejes
+            ctx.fillStyle = '#0a2540';
+            ctx.font = 'bold 12px "Inter"';
+            ctx.textAlign = 'center';
+            ctx.fillText('Salinidad / Sólidos Disueltos Totales (mg/L)', padL + plotW / 2, height - 12);
+
+            ctx.save();
+            ctx.translate(18, padT + plotH / 2);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillText('Turbidez (NTU)', 0, 0);
+            ctx.restore();
+
+            // 2. Zona Objetivo de Agua Potable (Turb <= 5, Sal <= 400)
+            const potTopLeft = toScreen(state3.potableMaxTurb, 0);
+            const potBotRight = toScreen(0, state3.potableMaxSal);
+            ctx.save();
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
+            ctx.strokeStyle = '#10b981';
+            ctx.setLineDash([5, 4]);
+            ctx.lineWidth = 1.5;
+            ctx.fillRect(potTopLeft.x, potTopLeft.y, potBotRight.x - potTopLeft.x, potBotRight.y - potTopLeft.y);
+            ctx.strokeRect(potTopLeft.x, potTopLeft.y, potBotRight.x - potTopLeft.x, potBotRight.y - potTopLeft.y);
+
+            ctx.fillStyle = '#047857';
+            ctx.font = 'bold 11px "Inter"';
+            ctx.textAlign = 'left';
+            ctx.fillText('ZONA POTABLE OMS', potTopLeft.x + 8, potTopLeft.y + 16);
+            ctx.restore();
+
+            // 3. Envoltura Convexa (Triángulo generado por las 3 fuentes)
+            const pts = state3.sources.map(s => toScreen(s.turb, s.sal));
+            ctx.save();
+            ctx.fillStyle = 'rgba(6, 182, 212, 0.15)';
+            ctx.strokeStyle = '#0891b2';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x, pts[0].y);
+            ctx.lineTo(pts[1].x, pts[1].y);
+            ctx.lineTo(pts[2].x, pts[2].y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+
+            // 4. Vectores columna desde el origen (0,0) hacia cada fuente
+            const orig = toScreen(0, 0);
+            state3.sources.forEach((src, i) => {
+                const p = pts[i];
+                drawArrow(ctx, orig.x, orig.y, p.x, p.y, src.color, 2, 8);
+
+                ctx.fillStyle = '#ffffff';
+                ctx.strokeStyle = src.color;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 7, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#0a2540';
+                ctx.font = 'bold 11px "Inter"';
+                ctx.textAlign = 'left';
+                ctx.fillText(`v${i + 1}: ${src.name}`, p.x + 10, p.y - 4);
+            });
+
+            // 5. Vector mezcla resultante c = w1*v1 + w2*v2 + w3*v3
+            const s = state3.sources;
+            const resTurb = state3.w1 * s[0].turb + state3.w2 * s[1].turb + state3.w3 * s[2].turb;
+            const resSal = state3.w1 * s[0].sal + state3.w2 * s[1].sal + state3.w3 * s[2].sal;
+            const resPt = toScreen(resTurb, resSal);
+
+            // Líneas baricéntricas punteadas hacia los vértices
+            ctx.save();
+            ctx.setLineDash([3, 3]);
+            ctx.strokeStyle = 'rgba(10, 37, 64, 0.35)';
+            pts.forEach(p => {
+                ctx.beginPath(); ctx.moveTo(resPt.x, resPt.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+            });
+            ctx.restore();
+
+            drawArrow(ctx, orig.x, orig.y, resPt.x, resPt.y, '#0a2540', 3, 10);
+
+            // Punto pulsante de mezcla resultante
+            const pulse = 7 + Math.sin(animTime * 5) * 2;
+            ctx.fillStyle = 'rgba(10, 37, 64, 0.2)';
+            ctx.beginPath(); ctx.arc(resPt.x, resPt.y, pulse + 4, 0, Math.PI * 2); ctx.fill();
+
+            ctx.fillStyle = '#0a2540';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.arc(resPt.x, resPt.y, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+            ctx.fillStyle = '#0a2540';
+            ctx.font = 'bold 12px "JetBrains Mono"';
+            ctx.textAlign = 'left';
+            ctx.fillText(`c (${resTurb.toFixed(1)} NTU, ${resSal.toFixed(0)} mg/L)`, resPt.x + 12, resPt.y + 4);
+        }
+
+        // =========================================================================
+        // BUCLE PRINCIPAL DE ANIMACIÓN A 60 FPS
+        // =========================================================================
+        function animate(now) {
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+            animTime += dt;
+
+            // Contador FPS cada segundo
+            frameCount++;
+            if (frameCount >= 45) {
+                const fps = Math.round(1 / dt);
+                document.getElementById('fps-counter').textContent = `${Math.min(60, fps)} FPS`;
+                frameCount = 0;
+            }
+
+            ctx.clearRect(0, 0, width, height);
+
+            if (currentModule === 1) renderModule1(dt);
+            else if (currentModule === 2) renderModule2(dt);
+            else if (currentModule === 3) renderModule3(dt);
+
+            requestAnimationFrame(animate);
+        }
+
+        // Inicialización al cargar la página
+        window.onload = function () {
+            lucide.createIcons();
+            resizeCanvas();
+            switchModule(1);
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
